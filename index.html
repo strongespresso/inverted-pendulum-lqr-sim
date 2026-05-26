@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LQR Inverted Pendulum Simulator & Controller Theory Lab</title>
+    <link rel="stylesheet" href="style.css">
+    <!-- FontAwesome for beautiful icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <!-- KaTeX for beautiful math equations -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.8/dist/contrib/auto-render.min.js" onload="renderMathInElement(document.body);"></script>
+</head>
+<body>
+    <div class="container">
+        <!-- Header -->
+        <header>
+            <div class="brand">
+                <div class="logo-icon"><i class="fa-solid fa-angles-up"></i></div>
+                <div>
+                    <h1>LQR Inverted Pendulum Lab</h1>
+                    <p style="font-size: 0.75rem; color: var(--text-secondary);">Interactive Control Theory & State-Space Simulation</p>
+                </div>
+            </div>
+            <div class="status-panel">
+                <div class="status-item">
+                    <span class="status-label">System State:</span>
+                    <span class="status-value status-active" id="system-status">Stable</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Gain K:</span>
+                    <span class="status-value" id="k-matrix" style="color: var(--accent-cyan);">[0.00, 0.00, 0.00, 0.00]</span>
+                </div>
+                <div class="status-item">
+                    <span class="status-label">Sim Time:</span>
+                    <span class="status-value" id="sim-time">0.00s</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Dashboard Layout -->
+        <div class="dashboard-grid">
+            <!-- Left Side: Simulator and Educational Panel -->
+            <div class="left-column">
+                <!-- Physics Simulator Window -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-cubes"></i>
+                            Real-Time 2D Physics Simulator
+                        </div>
+                        <div style="display: flex; gap: 0.5rem;">
+                            <button class="btn btn-cyan" id="btn-pause"><i class="fa-solid fa-pause"></i> Pause</button>
+                            <button class="btn btn-orange" id="btn-reset"><i class="fa-solid fa-rotate-left"></i> Reset</button>
+                        </div>
+                    </div>
+                    
+                    <div class="canvas-container">
+                        <div class="canvas-overlay">
+                            <span><strong>Position (x):</strong> <span id="overlay-x">0.00 m</span></span>
+                            <span><strong>Velocity (ẋ):</strong> <span id="overlay-xdot">0.00 m/s</span></span>
+                            <span><strong>Angle (θ):</strong> <span id="overlay-theta">0.00°</span></span>
+                            <span><strong>Ang Vel (θ̇):</strong> <span id="overlay-thetadot">0.00°/s</span></span>
+                        </div>
+                        <canvas id="simCanvas"></canvas>
+                        <div class="canvas-controls-hint">
+                            <i class="fa-solid fa-hand-pointer"></i> Drag mouse on pendulum tip to apply manual impulse forces!
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Educational Tab Container -->
+                <div class="panel">
+                    <div class="tabs-container">
+                        <div class="tabs-nav">
+                            <button class="tab-btn active" data-tab="tab-physics">Physics & Model</button>
+                            <button class="tab-btn" data-tab="tab-lqr">LQR Mathematics</button>
+                            <button class="tab-btn" data-tab="tab-tuning">Tuning Guide</button>
+                            <button class="tab-btn" data-tab="tab-challenges">Control Challenges</button>
+                        </div>
+
+                        <!-- Tab 1: Physics -->
+                        <div class="tab-content active" id="tab-physics">
+                            <h3>Dynamics of the Inverted Pendulum</h3>
+                            <p>The cart-pendulum system consists of an inverted pendulum of mass \(m\) and length \(L\) attached to a motorized cart of mass \(M\). The cart moves horizontally along a track, actuated by an external horizontal control force \(u\).</p>
+                            
+                            <h4>Non-linear Equations of Motion</h4>
+                            <p>Derived via Lagrangian mechanics, the precise non-linear differential equations are:</p>
+                            <div class="math-block">
+                                \ddot{x} = \frac{u + m L \sin\theta \dot{\theta}^2 - m g \cos\theta \sin\theta}{M + m \sin^2\theta}
+                            </div>
+                            <div class="math-block">
+                                \ddot{\theta} = \frac{u \cos\theta + (M+m)g \sin\theta - m L \sin\theta \cos\theta \dot{\theta}^2}{L (M + m \sin^2\theta)}
+                            </div>
+                            
+                            <h4>Linearized State Space Formulation</h4>
+                            <p>To design a linear controller (LQR), we linearize the dynamics around the unstable upward equilibrium where \(\theta \approx 0\) and \(\dot{\theta} \approx 0\). The resulting continuous-time state-space representation is:</p>
+                            <div class="math-block">
+                                \dot{\mathbf{x}} = A \mathbf{x} + B u, \quad \mathbf{x} = \begin{bmatrix} x \\ \dot{x} \\ \theta \\ \dot{\theta} \end{bmatrix}
+                            </div>
+                            <div class="math-block">
+                                A = \begin{bmatrix} 0 & 1 & 0 & 0 \\ 0 & 0 & \frac{m g}{M} & 0 \\ 0 & 0 & 0 & 1 \\ 0 & 0 & \frac{(M+m)g}{M L} & 0 \end{bmatrix}, \quad
+                                B = \begin{bmatrix} 0 \\ \frac{1}{M} \\ 0 \\ \frac{1}{M L} \end{bmatrix}
+                            </div>
+                            <p>Observe that the linearized states are unstable because the eigenvalues of the system matrix \(A\) contain a positive real root corresponding to the pendulum falling down.</p>
+                        </div>
+
+                        <!-- Tab 2: LQR Math -->
+                        <div class="tab-content" id="tab-lqr">
+                            <h3>Linear Quadratic Regulator (LQR)</h3>
+                            <p>LQR is an optimal control framework. It calculates a feedback gain matrix \(\mathbf{K}\) that minimizes an infinite-horizon quadratic cost function \(J\). The cost function balances regulatory accuracy (stabilization) against control effort (force):</p>
+                            <div class="math-block">
+                                J = \int_{0}^{\infty} \left( \mathbf{x}^T \mathbf{Q} \mathbf{x} + u^T \mathbf{R} u \right) dt
+                            </div>
+                            <p>where \(\mathbf{Q}\) is a \(4 \times 4\) positive semi-definite state cost matrix penalizing state deviations, and \(\mathbf{R}\) is a \(1 \times 1\) positive definite control effort cost matrix penalizing extreme control inputs.</p>
+                            
+                            <h4>Discrete Algebraic Riccati Equation (DARE)</h4>
+                            <p>For discrete-time control with sampling rate \(dt\), we discretize the state matrices:</p>
+                            <div class="math-block">
+                                \mathbf{A}_d \approx \mathbf{I} + \mathbf{A} dt + \frac{1}{2}\mathbf{A}^2 dt^2, \quad \mathbf{B}_d \approx \mathbf{B} dt + \frac{1}{2}\mathbf{A}\mathbf{B} dt^2
+                            </div>
+                            <p>The optimal controller solves the **Discrete Algebraic Riccati Equation (DARE)** for the matrix \(\mathbf{P}\):</p>
+                            <div class="math-block">
+                                \mathbf{P} = \mathbf{A}_d^T \mathbf{P} \mathbf{A}_d - \mathbf{A}_d^T \mathbf{P} \mathbf{B}_d (\mathbf{R}_d + \mathbf{B}_d^T \mathbf{P} \mathbf{B}_d)^{-1} \mathbf{B}_d^T \mathbf{P} \mathbf{A}_d + \mathbf{Q}_d
+                            </div>
+                            <p>We solve this in real-time inside the browser using the **Structure-Preserving Doubling Algorithm (SDA)**, which converges quadratically in milliseconds! The resulting feedback gain is:</p>
+                            <div class="math-block">
+                                \mathbf{K}_d = (\mathbf{R}_d + \mathbf{B}_d^T \mathbf{P} \mathbf{B}_d)^{-1} \mathbf{B}_d^T \mathbf{P} \mathbf{A}_d
+                            </div>
+                            <p>The stabilization control force applied at each time-step is then:</p>
+                            <div class="math-block">
+                                u = -\mathbf{K}_d \mathbf{x} = -k_1 x - k_2 \dot{x} - k_3 \theta - k_4 \dot{\theta}
+                            </div>
+                        </div>
+
+                        <!-- Tab 3: Tuning Guide -->
+                        <div class="tab-content" id="tab-tuning">
+                            <h3>Tuning LQR Cost Weights</h3>
+                            <p>Tuning an LQR controller is done by adjusting the diagonal elements of the \(\mathbf{Q}\) matrix and the scalar value \(R\). You are balancing the "importance" of stabilizing different aspects of the system vs saving energy.</p>
+                            
+                            <h4>Intuitive Tuning Principles</h4>
+                            <ul>
+                                <li><strong>Increase \(Q_{position}\) (\(q_x\))</strong>: Forces the cart to return to the center (\(x=0\)) much faster. If too high, the cart might oscillate wildly or exhibit sudden jumps.</li>
+                                <li><strong>Increase \(Q_{angle}\) (\(q_\theta\))</strong>: Prioritizes keeping the pendulum vertical at all costs. This makes the controller aggressive and sensitive to small angular tilts.</li>
+                                <li><strong>Increase \(Q_{velocity}\) (\(q_{\dot{x}}\)) and \(Q_{ang\_vel}\) (\(q_{\dot{\theta}}\))</strong>: These act as "damping" terms. Increasing them reduces overshoot and oscillations but makes the response slower.</li>
+                                <li><strong>Increase \(R\) (Control effort cost)</strong>: Penalizes using large motor forces. High \(R\) leads to smooth, gentle movements but might fail to stabilize the pendulum if it starts falling too fast ("lazy controller").</li>
+                                <li><strong>Decrease \(R\)</strong>: Allows the motor to use maximum force to stabilize the pendulum. Makes the cart extremely quick and robust but can burn out physical motors or trigger numerical instabilities.</li>
+                            </ul>
+                            <h4 style="margin-top: 1rem;">Bryson's Rule (Initial Guess)</h4>
+                            <p>A standard baseline choice for tuning is setting the diagonal elements to the inverse of the square of their maximum acceptable values:</p>
+                            <div class="math-block">
+                                Q_{ii} = \frac{1}{(y_{i, max})^2}, \quad R = \frac{1}{(u_{max})^2}
+                            </div>
+                        </div>
+
+                        <!-- Tab 4: Challenges -->
+                        <div class="tab-content" id="tab-challenges">
+                            <h3>Control Engineering Challenges</h3>
+                            <p>Test your control skills! Select one of these pre-configured challenge scenarios and try to stabilize the system by adjusting the LQR matrices.</p>
+                            
+                            <div class="challenges-list">
+                                <!-- Challenge 1 -->
+                                <div class="challenge-card">
+                                    <div class="challenge-header">
+                                        <span class="challenge-title">The Featherweight Pole</span>
+                                        <span class="challenge-badge easy">Easy</span>
+                                    </div>
+                                    <p class="challenge-desc">A very light pendulum (\(m = 0.05\) kg) on a massive cart. Easy to stabilize, but can you prevent the cart from drifting?</p>
+                                    <button class="btn challenge-btn" data-challenge="featherweight">Apply Scenario</button>
+                                </div>
+                                <!-- Challenge 2 -->
+                                <div class="challenge-card">
+                                    <div class="challenge-header">
+                                        <span class="challenge-title">The Heavy Goliath</span>
+                                        <span class="challenge-badge medium">Medium</span>
+                                    </div>
+                                    <p class="challenge-desc">A very heavy pendulum (\(m = 0.8\) kg). The cart must use immense forces to balance it, but the control force is highly constrained (large \(R\) required).</p>
+                                    <button class="btn challenge-btn" data-challenge="goliath">Apply Scenario</button>
+                                </div>
+                                <!-- Challenge 3 -->
+                                <div class="challenge-card">
+                                    <div class="challenge-header">
+                                        <span class="challenge-title">Micro-Gravity Lab</span>
+                                        <span class="challenge-badge medium">Medium</span>
+                                    </div>
+                                    <p class="challenge-desc">Simulate space or moon gravity (\(g = 1.62\) m/s²). The pendulum falls slowly, but stabilization requires very different damping characteristics.</p>
+                                    <button class="btn challenge-btn" data-challenge="moon">Apply Scenario</button>
+                                </div>
+                                <!-- Challenge 4 -->
+                                <div class="challenge-card">
+                                    <div class="challenge-header">
+                                        <span class="challenge-title">Noisy Sensors</span>
+                                        <span class="challenge-badge hard">Hard</span>
+                                    </div>
+                                    <p class="challenge-desc">Stabilize a heavy pendulum in the presence of high measurement noise. If LQR gains are too high, the noise gets amplified, shaking the cart violently.</p>
+                                    <button class="btn challenge-btn" data-challenge="noisy">Apply Scenario</button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column: Control Sidebar -->
+            <div class="control-sidebar">
+                <!-- Physical Parameters Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-sliders"></i>
+                            Physical Parameters
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <!-- M slider -->
+                        <div class="slider-container slider-cyan">
+                            <div class="slider-info">
+                                <span class="slider-label">Cart Mass (M)</span>
+                                <span class="slider-value cyan-val" id="val-M">1.0 kg</span>
+                            </div>
+                            <input type="range" id="slider-M" min="0.1" max="5.0" step="0.1" value="1.0">
+                        </div>
+                        <!-- m slider -->
+                        <div class="slider-container slider-cyan">
+                            <div class="slider-info">
+                                <span class="slider-label">Pendulum Mass (m)</span>
+                                <span class="slider-value cyan-val" id="val-m">0.2 kg</span>
+                            </div>
+                            <input type="range" id="slider-m" min="0.01" max="2.0" step="0.01" value="0.2">
+                        </div>
+                        <!-- L slider -->
+                        <div class="slider-container slider-cyan">
+                            <div class="slider-info">
+                                <span class="slider-label">Pendulum Length (L)</span>
+                                <span class="slider-value cyan-val" id="val-L">1.0 m</span>
+                            </div>
+                            <input type="range" id="slider-L" min="0.2" max="3.0" step="0.1" value="1.0">
+                        </div>
+                        <!-- g slider -->
+                        <div class="slider-container slider-cyan">
+                            <div class="slider-info">
+                                <span class="slider-label">Gravity (g)</span>
+                                <span class="slider-value cyan-val" id="val-g">9.81 m/s²</span>
+                            </div>
+                            <input type="range" id="slider-g" min="0.0" max="25.0" step="0.1" value="9.81">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- LQR Weight Matrices Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-scale-balanced"></i>
+                            LQR Tuning Matrices
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <div class="sidebar-section-title">State Weights (Q Matrix)</div>
+                        <!-- Q_x slider -->
+                        <div class="slider-container slider-pink">
+                            <div class="slider-info">
+                                <span class="slider-label">Q[1,1] - Cart Pos (q_x)</span>
+                                <span class="slider-value pink-val" id="val-qx">10.0</span>
+                            </div>
+                            <input type="range" id="slider-qx" min="0.0" max="200.0" step="1.0" value="10.0">
+                        </div>
+                        <!-- Q_xdot slider -->
+                        <div class="slider-container slider-pink">
+                            <div class="slider-info">
+                                <span class="slider-label">Q[2,2] - Cart Vel (q_dx)</span>
+                                <span class="slider-value pink-val" id="val-qdx">1.0</span>
+                            </div>
+                            <input type="range" id="slider-qdx" min="0.0" max="100.0" step="0.5" value="1.0">
+                        </div>
+                        <!-- Q_theta slider -->
+                        <div class="slider-container slider-pink">
+                            <div class="slider-info">
+                                <span class="slider-label">Q[3,3] - Pend Angle (q_θ)</span>
+                                <span class="slider-value pink-val" id="val-qth">100.0</span>
+                            </div>
+                            <input type="range" id="slider-qth" min="0.0" max="1000.0" step="5.0" value="100.0">
+                        </div>
+                        <!-- Q_thetadot slider -->
+                        <div class="slider-container slider-pink">
+                            <div class="slider-info">
+                                <span class="slider-label">Q[4,4] - Pend Ang Vel (q_θ̇)</span>
+                                <span class="slider-value pink-val" id="val-qthd">10.0</span>
+                            </div>
+                            <input type="range" id="slider-qthd" min="0.0" max="200.0" step="1.0" value="10.0">
+                        </div>
+                        
+                        <div class="sidebar-section-title" style="margin-top: 0.5rem;">Actuator Cost (R Matrix)</div>
+                        <!-- R slider -->
+                        <div class="slider-container slider-orange">
+                            <div class="slider-info">
+                                <span class="slider-label">Control Effort Cost (R)</span>
+                                <span class="slider-value orange-val" id="val-R">0.010</span>
+                            </div>
+                            <input type="range" id="slider-R" min="-4.0" max="1.0" step="0.1" value="-2.0">
+                            <!-- Note: range represents log10(R) to support multiple decades easily! -->
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Disturbance & Noise Panel -->
+                <div class="panel">
+                    <div class="panel-header">
+                        <div class="panel-title">
+                            <i class="fa-solid fa-wind"></i>
+                            Disturbance Generator
+                        </div>
+                    </div>
+                    <div class="control-group">
+                        <!-- Periodic impulses -->
+                        <div class="toggle-container">
+                            <span style="font-weight: 500;">Periodic Impulses</span>
+                            <label class="switch">
+                                <input type="checkbox" id="toggle-periodic">
+                                <span class="slider-switch"></span>
+                            </label>
+                        </div>
+                        
+                        <!-- Impulse Magnitude slider -->
+                        <div class="slider-container slider-cyan">
+                            <div class="slider-info">
+                                <span class="slider-label">Impulse Magnitude</span>
+                                <span class="slider-value cyan-val" id="val-impulse">5.0 N</span>
+                            </div>
+                            <input type="range" id="slider-impulse" min="0.5" max="25.0" step="0.5" value="5.0">
+                        </div>
+
+                        <!-- Impulse Period slider -->
+                        <div class="slider-container slider-cyan">
+                            <div class="slider-info">
+                                <span class="slider-label">Period (Seconds)</span>
+                                <span class="slider-value cyan-val" id="val-period">3.0s</span>
+                            </div>
+                            <input type="range" id="slider-period" min="1.0" max="10.0" step="0.5" value="3.0">
+                        </div>
+                        
+                        <div class="sidebar-section-title" style="margin-top: 0.5rem;">Manual Perturbations</div>
+                        <div class="action-grid">
+                            <button class="btn btn-cyan" id="kick-left"><i class="fa-solid fa-arrow-left"></i> Cart Left</button>
+                            <button class="btn btn-cyan" id="kick-right">Cart Right <i class="fa-solid fa-arrow-right"></i></button>
+                            <button class="btn btn-pink" id="kick-pend-left"><i class="fa-solid fa-rotate-left"></i> Pend Left</button>
+                            <button class="btn btn-pink" id="kick-pend-right">Pend Right <i class="fa-solid fa-rotate-right"></i></button>
+                        </div>
+
+                        <div class="sidebar-section-title" style="margin-top: 0.5rem;">Measurement Noise</div>
+                        <!-- Sensor Noise slider -->
+                        <div class="slider-container slider-orange">
+                            <div class="slider-info">
+                                <span class="slider-label">Sensor Noise Std Dev</span>
+                                <span class="slider-value orange-val" id="val-noise">0.00</span>
+                            </div>
+                            <input type="range" id="slider-noise" min="0.0" max="0.1" step="0.005" value="0.0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Lower Section: Real-Time Charts -->
+        <div class="charts-grid">
+            <!-- Chart 1: Cart Position -->
+            <div class="panel">
+                <div class="panel-header" style="border: none; padding-bottom: 0.25rem;">
+                    <div class="panel-title" style="font-size: 0.95rem;">
+                        <i class="fa-solid fa-chart-line" style="color: var(--accent-cyan);"></i> Cart Position &amp; Target (meters)
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-legend"><span class="legend-dot cyan"></span> Position x</div>
+                    <canvas id="chartPos" class="chart-canvas"></canvas>
+                </div>
+            </div>
+            <!-- Chart 2: Pendulum Angle -->
+            <div class="panel">
+                <div class="panel-header" style="border: none; padding-bottom: 0.25rem;">
+                    <div class="panel-title" style="font-size: 0.95rem;">
+                        <i class="fa-solid fa-chart-line" style="color: var(--accent-pink);"></i> Pendulum Angle (degrees)
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-legend"><span class="legend-dot pink"></span> Angle θ</div>
+                    <canvas id="chartAngle" class="chart-canvas"></canvas>
+                </div>
+            </div>
+            <!-- Chart 3: Control Force -->
+            <div class="panel">
+                <div class="panel-header" style="border: none; padding-bottom: 0.25rem;">
+                    <div class="panel-title" style="font-size: 0.95rem;">
+                        <i class="fa-solid fa-chart-line" style="color: var(--accent-green);"></i> Control Force (Newtons)
+                    </div>
+                </div>
+                <div class="chart-card">
+                    <div class="chart-legend"><span class="legend-dot green"></span> Force u</div>
+                    <canvas id="chartForce" class="chart-canvas"></canvas>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
